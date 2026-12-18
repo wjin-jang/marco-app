@@ -27,15 +27,12 @@ public struct PageSceneView: View {
       for wall in Self.makeWalls() { root.addChild(wall) }
       root.addChild(Self.makeCamera())
       root.addChild(Self.makeLight())
-      for (index, item) in collectibles.enumerated() {
-        let entity = PlaceholderModels.entity(for: item)
-        entity.position = Self.dropPosition(index: index, count: collectibles.count)
-        entity.orientation = simd_quatf(angle: Float(index) * 0.7, axis: simd_normalize([1, 1, 0.3]))
-        root.addChild(entity)
-      }
+      Self.sync(collectibles, into: root)
       content.add(root)
     } update: { content in
       guard let root = content.entities.first(where: { $0.name == "page-root" }) else { return }
+      // Items collected while the page is open drop in live.
+      Self.sync(collectibles, into: root)
       var simulation = root.components[PhysicsSimulationComponent.self] ?? PhysicsSimulationComponent()
       simulation.gravity = motion.sceneGravity
       root.components.set(simulation)
@@ -44,6 +41,25 @@ public struct PageSceneView: View {
     .onDisappear { motion.stop() }
     .accessibilityLabel("Page with \(collectibles.count) collectibles")
   }
+
+  /// Adds entities for collectibles not yet on the page and removes ones no longer there.
+  private static func sync(_ collectibles: [Collectible], into root: Entity) {
+    let wanted = Set(collectibles.map(\.id))
+    for child in root.children where child.components.has(PhysicsBodyComponent.self) && child.name.hasPrefix(itemPrefix)
+    {
+      if !wanted.contains(String(child.name.dropFirst(itemPrefix.count))) { child.removeFromParent() }
+    }
+    let present = Set(root.children.map(\.name))
+    for (index, item) in collectibles.enumerated() where !present.contains(itemPrefix + item.id) {
+      let entity = PlaceholderModels.entity(for: item)
+      entity.name = itemPrefix + item.id
+      entity.position = dropPosition(index: index, count: collectibles.count)
+      entity.orientation = simd_quatf(angle: Float(index) * 0.7, axis: simd_normalize([1, 1, 0.3]))
+      root.addChild(entity)
+    }
+  }
+
+  private static let itemPrefix = "item:"
 
   private static func dropPosition(index: Int, count: Int) -> SIMD3<Float> {
     // A loose spiral so items don't stack perfectly on the way down.
