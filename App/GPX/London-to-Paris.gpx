@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Placeholder route for Xcode location simulation (Debug > Simulate Location). -->
+<gpx version="1.1" creator="Marco">
+  <wpt lat="51.47" lon="-0.4543"><name>Heathrow Terminal 5</name><time>2026-06-01T09:00:00Z</time></wpt>
+  <wpt lat="51.47" lon="-0.4543"><name>Heathrow Terminal 5</name><time>2026-06-01T09:10:00Z</time></wpt>
+  <wpt lat="51.501" lon="-0.125"><name>Westminster</name><time>2026-06-01T09:42:01Z</time></wpt>
+  <wpt lat="51.501" lon="-0.125"><name>Westminster</name><time>2026-06-01T09:45:01Z</time></wpt>
+  <wpt lat="51.5007" lon="-0.1246"><name>Big Ben</name><time>2026-06-01T09:45:32Z</time></wpt>
+  <wpt lat="51.5007" lon="-0.1246"><name>Big Ben</name><time>2026-06-01T09:48:32Z</time></wpt>
+  <wpt lat="51.531" lon="-0.126"><name>St Pancras</name><time>2026-06-01T09:53:13Z</time></wpt>
+  <wpt lat="51.531" lon="-0.126"><name>St Pancras</name><time>2026-06-01T10:08:13Z</time></wpt>
+  <wpt lat="51.095" lon="1.13"><name>Folkestone tunnel portal</name><time>2026-06-01T10:41:30Z</time></wpt>
+  <wpt lat="50.93" lon="1.8"><name>Calais tunnel portal</name><time>2026-06-01T10:58:17Z</time></wpt>
+  <wpt lat="48.8809" lon="2.3553"><name>Gare du Nord</name><time>2026-06-01T12:15:23Z</time></wpt>
+  <wpt lat="48.8809" lon="2.3553"><name>Gare du Nord</name><time>2026-06-01T12:20:23Z</time></wpt>
+  <wpt lat="48.8606" lon="2.3376"><name>Louvre</name><time>2026-06-01T12:51:21Z</time></wpt>
+  <wpt lat="48.8606" lon="2.3376"><name>Louvre</name><time>2026-06-01T13:01:21Z</time></wpt>
+</gpx>

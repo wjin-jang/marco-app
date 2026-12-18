@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: BuildTools/.build
+          key: buildtools-${{ hashFiles('BuildTools/Package.swift', 'BuildTools/Package.resolved') }}
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: swift-format and SwiftLint
+        run: scripts/lint.sh
+
+  test:
+    name: Module tests
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swift Testing
+        run: scripts/test.sh --unit
+
+  build:
+    name: Build apps
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build iOS app
+        run: >
+          xcodebuild -project Marco.xcodeproj -scheme Marco
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath DerivedData build CODE_SIGNING_ALLOWED=NO
+      - name: Build Mac authoring app
+        run: >
+          xcodebuild -project Marco.xcodeproj -scheme MarcoAuthoring
+          -destination 'platform=macOS'
+          -derivedDataPath DerivedData build CODE_SIGNING_ALLOWED=NO
