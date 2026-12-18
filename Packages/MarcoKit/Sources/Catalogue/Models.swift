@@ -98,8 +98,9 @@ public struct Country: Codable, Hashable, Sendable, Identifiable {
   /// ISO 3166-1 alpha-2 code, e.g. "GB".
   public var code: String
   public var name: String
-  /// Placeholder outlines for now; Natural Earth boundaries replace them later.
-  public var boundary: GeoShape
+  /// Outline from Natural Earth. Kept in `boundaries.json`, not in `catalogue.json`, because it is
+  /// generated data rather than something Woojin edits; ``Catalogue/attach(_:)`` fills it in on load.
+  public var boundary = GeoShape(polygons: [])
   /// File names of Woojin's handmade art. `nil` until drawn.
   public var illustrationFile: String?
   public var arrivalStampFile: String?
@@ -107,10 +108,14 @@ public struct Country: Codable, Hashable, Sendable, Identifiable {
 
   public var id: String { code }
 
+  private enum CodingKeys: String, CodingKey {
+    case code, name, illustrationFile, arrivalStampFile, departureStampFile
+  }
+
   public init(
     code: String,
     name: String,
-    boundary: GeoShape,
+    boundary: GeoShape = GeoShape(polygons: []),
     illustrationFile: String? = nil,
     arrivalStampFile: String? = nil,
     departureStampFile: String? = nil

@@ -6,7 +6,7 @@ import SwiftUI
 /// Boxes, spheres, cylinders and flat cards only: no generated art, ever.
 public enum PlaceholderModels {
   @MainActor
-  public static func entity(for collectible: Collectible) -> ModelEntity {
+  public static func entity(for collectible: Collectible, physics: PagePhysics = .standard) -> ModelEntity {
     let material = SimpleMaterial(color: color(for: collectible.kind), roughness: 0.6, isMetallic: false)
     let mesh: MeshResource
     let shape: ShapeResource
@@ -41,16 +41,27 @@ public enum PlaceholderModels {
     markerEntity.position = marker.position
     entity.addChild(markerEntity)
     entity.components.set(CollisionComponent(shapes: [shape]))
-    entity.components.set(
-      PhysicsBodyComponent(
-        // Derive inertia from the shape. `PhysicsMassProperties(mass:)` alone uses an inertia of 0.1,
-        // thousands of times too large for a 5 cm object, which stops it from turning at all.
-        massProperties: PhysicsMassProperties(shape: shape, mass: Float(collectible.model.massKilograms)),
-        material: .generate(staticFriction: 0.6, dynamicFriction: 0.5, restitution: 0.3),
-        mode: .dynamic
-      )
+    var body = PhysicsBodyComponent(
+      // Derive inertia from the shape. `PhysicsMassProperties(mass:)` alone uses an inertia of 0.1,
+      // thousands of times too large for a 5 cm object, which stops it from turning at all.
+      massProperties: PhysicsMassProperties(shape: shape, mass: Float(collectible.model.massKilograms)),
+      material: nil,
+      mode: .dynamic
     )
+    apply(physics, to: &body)
+    entity.components.set(body)
     return entity
+  }
+
+  /// Sets friction, bounce and damping from the page's physics settings.
+  static func apply(_ physics: PagePhysics, to body: inout PhysicsBodyComponent) {
+    body.material = .generate(
+      staticFriction: physics.staticFriction,
+      dynamicFriction: physics.dynamicFriction,
+      restitution: physics.restitution
+    )
+    body.linearDamping = physics.linearDamping
+    body.angularDamping = physics.angularDamping
   }
 
   /// Flat colours per kind, so placeholders are easy to tell apart.

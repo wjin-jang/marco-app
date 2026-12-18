@@ -21,7 +21,11 @@ final class MotionGravity {
   func start() {
     #if os(iOS)
       guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-      tilt = TiltGravity()
+      var fresh = TiltGravity()
+      fresh.tiltGain = tilt.tiltGain
+      fresh.shakeGain = tilt.shakeGain
+      fresh.settleTime = tilt.settleTime
+      tilt = fresh
       lastTimestamp = nil
       manager.deviceMotionUpdateInterval = 1 / 60
       manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
@@ -34,6 +38,13 @@ final class MotionGravity {
         }
       }
     #endif
+  }
+
+  /// Applies tilt settings from the physics playground. Takes effect on the next motion update.
+  func configure(_ physics: PagePhysics) {
+    tilt.tiltGain = physics.tiltGain
+    tilt.shakeGain = physics.shakeGain
+    tilt.settleTime = physics.settleTime
   }
 
   func stop() {

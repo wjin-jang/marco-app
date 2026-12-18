@@ -30,6 +30,11 @@ public struct VisitRules: Hashable, Sendable {
   public var dwellSeconds = 120.0
   /// Smallest refresh region radius.
   public var minimumRefreshRadiusMeters = 1_000.0
+  /// How long the user must be outside every known country before Marco counts it as leaving.
+  /// Coastlines are only accurate to a few hundred metres, so a walk along a pier or beach can step
+  /// "outside" the country for a while. Arriving in another known country counts at once, and the
+  /// departure is always dated to the first fix outside.
+  public var departureGraceSeconds = 30.0 * 60
 
   public init() {}
 }
@@ -42,6 +47,8 @@ public struct VisitTracker: Sendable {
   public var rules: VisitRules
 
   public private(set) var currentCountry: String?
+  /// When the user first stepped outside every known country, while that is still unconfirmed.
+  public private(set) var outsideSince: Date?
   public private(set) var monitoredIDs: [String] = []
   public private(set) var refreshCenter: Coordinate?
   public private(set) var refreshRadius: Double = 0
@@ -70,12 +77,29 @@ public struct VisitTracker: Sendable {
 
   private mutating func updateCountry(_ fix: LocationFix) -> [EngineEvent] {
     let code = locator.country(at: fix.coordinate)?.code
-    guard code != currentCountry else { return [] }
-    var events: [EngineEvent] = []
-    if let currentCountry { events.append(.leftCountry(code: currentCountry, at: fix.timestamp)) }
-    if let code { events.append(.enteredCountry(code: code, at: fix.timestamp)) }
-    currentCountry = code
-    return events
+    guard code != currentCountry else {
+      outsideSince = nil
+      return []
+    }
+    guard let currentCountry else {
+      // Arriving from nowhere, such as on first launch or after a confirmed departure.
+      self.currentCountry = code
+      return code.map { [.enteredCountry(code: $0, at: fix.timestamp)] } ?? []
+    }
+    guard let code else {
+      // Outside every known country: wait out the grace period before counting a departure.
+      let since = outsideSince ?? fix.timestamp
+      outsideSince = since
+      guard fix.timestamp.timeIntervalSince(since) >= rules.departureGraceSeconds else { return [] }
+      self.currentCountry = nil
+      outsideSince = nil
+      return [.leftCountry(code: currentCountry, at: since)]
+    }
+    // Straight into another known country, for example through the Channel Tunnel.
+    let departed = outsideSince ?? fix.timestamp
+    self.currentCountry = code
+    outsideSince = nil
+    return [.leftCountry(code: currentCountry, at: departed), .enteredCountry(code: code, at: fix.timestamp)]
   }
 
   private mutating func refreshGeofencesIfNeeded(_ fix: LocationFix) -> [EngineEvent] {

@@ -1,0 +1,15 @@
+{
+  "about": "Test photos with known places and dates, for photo backfill. Used by the PhotoScanner tests and by scripts/photo-fixtures.swift, which turns them into plain grey JPEGs with this location and date for the iOS Simulator's Photos library.",
+  "photos": [
+    { "id": "p01", "note": "Big Ben", "latitude": 51.5007, "longitude": -0.1246, "takenAt": "2026-04-04T10:00:00Z" },
+    { "id": "p02", "note": "Westminster Bridge, inside Big Ben's radius but later", "latitude": 51.5010, "longitude": -0.1250, "takenAt": "2026-04-04T10:20:00Z" },
+    { "id": "p03", "note": "End of Brighton pier, outside the coastline: no country", "latitude": 50.8158, "longitude": -0.1367, "takenAt": "2026-04-12T15:00:00Z" },
+    { "id": "p04", "note": "Gare du Nord", "latitude": 48.8809, "longitude": 2.3553, "takenAt": "2026-05-01T14:00:00Z" },
+    { "id": "p05", "note": "Louvre", "latitude": 48.8606, "longitude": 2.3376, "takenAt": "2026-05-02T11:00:00Z" },
+    { "id": "p06", "note": "Lyon", "latitude": 45.7640, "longitude": 4.8357, "takenAt": "2026-05-04T18:00:00Z" },
+    { "id": "p07", "note": "New York, not a known country", "latitude": 40.7128, "longitude": -74.0060, "takenAt": "2026-06-10T16:00:00Z" },
+    { "id": "p08", "note": "Tower Bridge", "latitude": 51.5055, "longitude": -0.0754, "takenAt": "2026-07-01T09:00:00Z" },
+    { "id": "p09", "note": "Big Ben again", "latitude": 51.5007, "longitude": -0.1246, "takenAt": "2026-07-01T12:00:00Z" },
+    { "id": "p10", "note": "Camden Market", "latitude": 51.5413, "longitude": -0.1460, "takenAt": "2026-07-02T13:00:00Z" }
+  ]
+}

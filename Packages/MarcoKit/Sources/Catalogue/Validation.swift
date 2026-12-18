@@ -52,6 +52,7 @@ public struct CatalogueValidator: Sendable {
       report.error(city.id, "country \(city.countryCode) is not in the catalogue")
     }
     for country in catalogue.countries {
+      if country.boundary.isEmpty { report.error(country.code, "no outline in boundaries.json") }
       if country.illustrationFile == nil { report.warning(country.code, "no handmade illustration yet") }
       if country.arrivalStampFile == nil || country.departureStampFile == nil {
         report.warning(country.code, "no handmade stamps yet")
