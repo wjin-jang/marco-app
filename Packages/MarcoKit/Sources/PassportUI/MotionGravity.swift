@@ -5,16 +5,14 @@ import Observation
   import CoreMotion
 #endif
 
-/// Device gravity from Core Motion, mapped into the page scene.
-///
-/// The page lies in the scene's x/z plane with the camera looking down -y and the top of the
-/// screen towards -z. A phone lying flat gives straight-down gravity; tilting slides items.
+/// Feeds Core Motion into ``TiltGravity`` and publishes the result for the page scene.
 @MainActor
 @Observable
 final class MotionGravity {
-  nonisolated static let standardGravity: Float = 9.81
+  private(set) var sceneGravity: SIMD3<Float> = [0, -TiltGravity.g, 0]
 
-  private(set) var sceneGravity: SIMD3<Float> = [0, -standardGravity, 0]
+  @ObservationIgnored private var tilt = TiltGravity()
+  @ObservationIgnored private var lastTimestamp: TimeInterval?
 
   #if os(iOS)
     @ObservationIgnored private let manager = CMMotionManager()
@@ -23,11 +21,16 @@ final class MotionGravity {
   func start() {
     #if os(iOS)
       guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-      manager.deviceMotionUpdateInterval = 1 / 30
+      tilt = TiltGravity()
+      lastTimestamp = nil
+      manager.deviceMotionUpdateInterval = 1 / 60
       manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-        guard let gravity = motion?.gravity else { return }
+        guard let motion else { return }
+        let gravity = SIMD3(motion.gravity.x, motion.gravity.y, motion.gravity.z)
+        let acceleration = SIMD3(motion.userAcceleration.x, motion.userAcceleration.y, motion.userAcceleration.z)
+        let timestamp = motion.timestamp
         MainActor.assumeIsolated {
-          self?.update(x: gravity.x, y: gravity.y, z: gravity.z)
+          self?.update(gravity: gravity, acceleration: acceleration, timestamp: timestamp)
         }
       }
     #endif
@@ -39,12 +42,9 @@ final class MotionGravity {
     #endif
   }
 
-  /// Maps device gravity (in g, device axes) to scene gravity (m/s²).
-  func update(x: Double, y: Double, z: Double) {
-    sceneGravity = Self.sceneGravity(deviceX: x, deviceY: y, deviceZ: z)
-  }
-
-  nonisolated static func sceneGravity(deviceX: Double, deviceY: Double, deviceZ: Double) -> SIMD3<Float> {
-    SIMD3(Float(deviceX), Float(deviceZ), Float(-deviceY)) * standardGravity
+  private func update(gravity: SIMD3<Double>, acceleration: SIMD3<Double>, timestamp: TimeInterval) {
+    let deltaTime = lastTimestamp.map { timestamp - $0 } ?? 0
+    lastTimestamp = timestamp
+    sceneGravity = tilt.update(gravity: gravity, userAcceleration: acceleration, deltaTime: deltaTime)
   }
 }

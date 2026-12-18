@@ -26,5 +26,6 @@ let package = Package(
     .testTarget(name: "PhotoScannerTests", dependencies: ["PhotoScanner"]),
     .testTarget(name: "CollectionTests", dependencies: ["Collection"]),
     .testTarget(name: "DevToolsTests", dependencies: ["DevTools", "LocationEngine"]),
+    .testTarget(name: "PassportUITests", dependencies: ["PassportUI"]),
   ]
 )
