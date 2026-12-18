@@ -4,6 +4,9 @@ import SwiftUI
 
 /// The whole app: a full-screen passport of cover, ID page, then one page per visit.
 /// Every page is a plain placeholder until Woojin's handmade art exists.
+///
+/// Paper is always paper: the passport stays light in Dark Mode. The app also opts out of Dark Mode
+/// in its Info.plist (`UIUserInterfaceStyle = Light`), so the status bar and sheets match.
 public struct PassportView: View {
   public var book: PassportBook
   public var catalogue: Catalogue
@@ -32,6 +35,7 @@ public struct PassportView: View {
       .tabViewStyle(.page(indexDisplayMode: .never))
     #endif
     .ignoresSafeArea()
+    .environment(\.colorScheme, .light)
   }
 }
 

@@ -208,7 +208,9 @@ enum PageSurfaceMesh {
     let plain = UnlitMaterial(color: .init(white: 0.95, alpha: 1))
     guard pointSize.width > 0, pointSize.height > 0 else { return plain }
     let renderer = ImageRenderer(
-      content: PageSurfaceView(art: art).frame(width: pointSize.width, height: pointSize.height)
+      content: PageSurfaceView(art: art)
+        .frame(width: pointSize.width, height: pointSize.height)
+        .environment(\.colorScheme, .light)
     )
     renderer.scale = 2
     guard let image = renderer.cgImage,
