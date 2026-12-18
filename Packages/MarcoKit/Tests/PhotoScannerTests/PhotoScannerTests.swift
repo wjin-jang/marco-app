@@ -4,6 +4,18 @@ import Testing
 
 @testable import PhotoScanner
 
+/// The shape of `Fixtures/photo-fixtures.json`.
+private struct FixtureFile: Decodable {
+  struct Photo: Decodable {
+    var id: String
+    var latitude: Double
+    var longitude: Double
+    var takenAt: Date
+  }
+
+  var photos: [Photo]
+}
+
 /// Photo fixtures: known places and dates from `Fixtures/photo-fixtures.json`. No real library
 /// and no pixels.
 struct FixturePhotos: PhotoMetadataSource {
@@ -13,23 +25,12 @@ struct FixturePhotos: PhotoMetadataSource {
     all.filter { record in date.map { record.takenAt > $0 } ?? true }
   }
 
-  private struct File: Decodable {
-    struct Photo: Decodable {
-      var id: String
-      var latitude: Double
-      var longitude: Double
-      var takenAt: Date
-    }
-
-    var photos: [Photo]
-  }
-
   static func bundled() throws -> FixturePhotos {
     guard let url = Bundle.module.url(forResource: "photo-fixtures", withExtension: "json", subdirectory: "Fixtures")
     else { throw CocoaError(.fileNoSuchFile) }
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
-    let file = try decoder.decode(File.self, from: Data(contentsOf: url))
+    let file = try decoder.decode(FixtureFile.self, from: Data(contentsOf: url))
     return FixturePhotos(
       all: file.photos.map {
         PhotoLocationRecord(
