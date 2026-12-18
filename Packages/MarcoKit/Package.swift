@@ -19,13 +19,13 @@ let package = Package(
     .target(name: "PhotoScanner", dependencies: ["Catalogue"]),
     .target(name: "Collection", dependencies: ["Catalogue"]),
     .target(name: "PassportUI", dependencies: ["Catalogue", "Collection"]),
-    .target(name: "DevTools", dependencies: ["Catalogue", "LocationEngine"]),
+    .target(name: "DevTools", dependencies: ["Catalogue", "LocationEngine", "PassportUI"]),
 
     .testTarget(name: "CatalogueTests", dependencies: ["Catalogue"]),
     .testTarget(name: "LocationEngineTests", dependencies: ["LocationEngine"]),
-    .testTarget(name: "PhotoScannerTests", dependencies: ["PhotoScanner"]),
+    .testTarget(name: "PhotoScannerTests", dependencies: ["PhotoScanner"], resources: [.copy("Fixtures")]),
     .testTarget(name: "CollectionTests", dependencies: ["Collection"]),
     .testTarget(name: "DevToolsTests", dependencies: ["DevTools", "LocationEngine"]),
-    .testTarget(name: "PassportUITests", dependencies: ["PassportUI"]),
+    .testTarget(name: "PassportUITests", dependencies: ["PassportUI", "Catalogue", "Collection"]),
   ]
 )

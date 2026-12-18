@@ -19,6 +19,11 @@ public final class LocationEngine {
   public private(set) var isRunning = false
   /// Called for every event, after it is logged.
   public var onEvent: (@MainActor (EngineEvent) -> Void)?
+  /// Called for every fix the engine accepts. `isLive` is true only for real Core Location fixes,
+  /// so the trip recorder never records the simulator.
+  public var onFix: (@MainActor (_ fix: LocationFix, _ isLive: Bool) -> Void)?
+  /// True while real Core Location is driving the engine.
+  public private(set) var isUsingRealLocation = false
 
   private var task: Task<Void, Never>?
 
@@ -32,10 +37,12 @@ public final class LocationEngine {
   public func start(_ source: any LocationSource) {
     stop()
     isRunning = true
+    let isLive = source is CoreLocationSource
+    isUsingRealLocation = isLive
     task = Task { [weak self] in
       for await fix in source.fixes() {
         guard let self, !Task.isCancelled else { break }
-        self.ingest(fix)
+        self.ingest(fix, isLive: isLive)
       }
       self?.isRunning = false
     }
@@ -45,11 +52,13 @@ public final class LocationEngine {
     task?.cancel()
     task = nil
     isRunning = false
+    isUsingRealLocation = false
   }
 
   /// Feeds one fix straight in, e.g. a simulator teleport.
-  public func ingest(_ fix: LocationFix) {
+  public func ingest(_ fix: LocationFix, isLive: Bool = false) {
     lastFix = fix
+    onFix?(fix, isLive)
     for event in tracker.handle(fix) {
       log.append(EngineLogEntry(event: event, message: describe(event)))
       onEvent?(event)

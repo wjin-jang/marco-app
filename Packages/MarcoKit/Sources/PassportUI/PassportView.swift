@@ -8,6 +8,8 @@ public struct PassportView: View {
   public var book: PassportBook
   public var catalogue: Catalogue
   @State private var selection = 0
+  /// Swiping forward brings the next page in from the right, so its items slide in from the right.
+  @State private var entryEdge: HorizontalEdge = .trailing
 
   public init(book: PassportBook, catalogue: Catalogue) {
     self.book = book
@@ -19,8 +21,12 @@ public struct PassportView: View {
       CoverPage().tag(0)
       IDPage(stats: book.stats).tag(1)
       ForEach(Array(book.pages.enumerated()), id: \.element.id) { index, page in
-        VisitPageView(page: page, catalogue: catalogue).tag(index + 2)
+        VisitPageView(page: page, catalogue: catalogue, isCurrent: selection == index + 2, entryEdge: entryEdge)
+          .tag(index + 2)
       }
+    }
+    .onChange(of: selection) { old, new in
+      entryEdge = new >= old ? .trailing : .leading
     }
     #if os(iOS)
       .tabViewStyle(.page(indexDisplayMode: .never))
@@ -84,45 +90,19 @@ struct IDPage: View {
 struct VisitPageView: View {
   var page: VisitPage
   var catalogue: Catalogue
+  var isCurrent: Bool
+  var entryEdge: HorizontalEdge
 
   var body: some View {
-    ZStack(alignment: .top) {
-      Color(white: 0.95).ignoresSafeArea()
-      PageSceneView(collectibles: page.items.compactMap { catalogue.collectible(id: $0.collectibleID) })
-        .ignoresSafeArea()
-      PlaceholderStamps(page: page, countryName: catalogue.country(code: page.countryCode)?.name)
-        .padding(.top, 60)
-        .allowsHitTesting(false)
+    ZStack {
+      PageSurfaceView.paper.ignoresSafeArea()
+      PageSceneView(
+        collectibles: page.items.compactMap { catalogue.collectible(id: $0.collectibleID) },
+        surface: PageSurfaceArt(page: page, catalogue: catalogue),
+        isActive: isCurrent,
+        entryEdge: entryEdge
+      )
+      .ignoresSafeArea()
     }
-  }
-}
-
-/// Typeset text standing in for the handmade arrival and departure stamps.
-struct PlaceholderStamps: View {
-  var page: VisitPage
-  var countryName: String?
-
-  var body: some View {
-    HStack(alignment: .top) {
-      stamp("ARRIVED", page.arrival)
-      Spacer()
-      if let departure = page.departure { stamp("DEPARTED", departure) }
-    }
-    .padding(.horizontal, 24)
-    .overlay(alignment: .top) {
-      Text(countryName ?? page.countryCode)
-        .font(.system(.headline, design: .serif))
-        .padding(.top, 4)
-    }
-  }
-
-  private func stamp(_ title: String, _ date: Date) -> some View {
-    VStack(spacing: 2) {
-      Text(title).font(.caption2.weight(.bold))
-      Text(date.formatted(date: .numeric, time: .omitted)).font(.caption2.monospacedDigit())
-    }
-    .padding(6)
-    .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.5))
-    .foregroundStyle(.secondary)
   }
 }

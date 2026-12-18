@@ -9,6 +9,10 @@ import SwiftUI
 struct RootView: View {
   @State private var model: AppModel
   @State private var showingDevTools = false
+  #if DEBUG
+    /// Lives as long as the app, so a recording carries on with the dev tools closed.
+    @State private var recorder = TripRecorder()
+  #endif
 
   init(store: CollectionStore) {
     _model = State(initialValue: AppModel(store: store))
@@ -16,7 +20,12 @@ struct RootView: View {
 
   var body: some View {
     PassportView(book: model.book, catalogue: model.catalogue)
-      .task { model.useRealLocation() }
+      .task {
+        #if DEBUG
+          recorder.attach(to: model.engine)
+        #endif
+        model.useRealLocation()
+      }
       #if DEBUG
         .overlay(alignment: .bottomTrailing) {
           Button {
@@ -30,7 +39,7 @@ struct RootView: View {
           .accessibilityLabel("Dev tools")
         }
         .sheet(isPresented: $showingDevTools) {
-          DevToolsView(engine: model.engine, catalogue: model.catalogue) {
+          DevToolsView(engine: model.engine, recorder: recorder, catalogue: model.catalogue) {
             model.useRealLocation()
             showingDevTools = false
           }

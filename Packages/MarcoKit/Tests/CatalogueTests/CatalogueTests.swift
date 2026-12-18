@@ -23,7 +23,7 @@ struct CatalogueTests {
   }
 
   @Test(
-    "Country lookup from placeholder outlines",
+    "Country lookup from Natural Earth outlines",
     arguments: [
       ("London", 51.5074, -0.1278, "GB"),
       ("Heathrow", 51.4700, -0.4543, "GB"),
@@ -33,6 +33,10 @@ struct CatalogueTests {
       ("Calais", 50.9300, 1.8000, "FR"),
       ("Paris", 48.8566, 2.3522, "FR"),
       ("Lyon", 45.7640, 4.8357, "FR"),
+      ("Tower Bridge, over the Thames", 51.5055, -0.0754, "GB"),
+      ("Dover beach", 51.1225, 1.3170, "GB"),
+      ("Corte, Corsica", 42.3060, 9.1500, "FR"),
+      ("Lerwick, Shetland", 60.1550, -1.1450, "GB"),
     ]
   )
   func countryLookup(place: String, latitude: Double, longitude: Double, code: String) {
@@ -45,6 +49,32 @@ struct CatalogueTests {
     let locator = CountryLocator(countries: catalogue.countries)
     #expect(locator.country(at: Coordinate(latitude: 50.5, longitude: 0.5)) == nil)
     #expect(locator.country(at: Coordinate(latitude: 40.7128, longitude: -74.0060)) == nil)
+  }
+
+  @Test("Every country has a Natural Earth outline, and catalogue.json does not repeat it")
+  func outlinesComeFromBoundariesFile() throws {
+    for country in catalogue.countries {
+      #expect(country.boundary.polygons.count > 1, "\(country.code)")
+    }
+    let json = try #require(String(data: try catalogue.encoded(), encoding: .utf8))
+    #expect(!json.contains("boundary"))
+  }
+
+  @Test("Even-odd rule: a point in a hole is outside, a point on an island is inside")
+  func holesAndIslands() {
+    func square(_ lat: Double, _ lon: Double, _ size: Double) -> [Coordinate] {
+      [
+        Coordinate(latitude: lat, longitude: lon),
+        Coordinate(latitude: lat + size, longitude: lon),
+        Coordinate(latitude: lat + size, longitude: lon + size),
+        Coordinate(latitude: lat, longitude: lon + size),
+      ]
+    }
+    let shape = GeoShape(polygons: [square(0, 0, 10), square(4, 4, 2), square(20, 20, 1)])
+    #expect(shape.contains(Coordinate(latitude: 1, longitude: 1)))
+    #expect(!shape.contains(Coordinate(latitude: 5, longitude: 5)))
+    #expect(shape.contains(Coordinate(latitude: 20.5, longitude: 20.5)))
+    #expect(!shape.contains(Coordinate(latitude: 15, longitude: 15)))
   }
 
   @Test("Distance between Big Ben and Tower Bridge is about 3.4 km")

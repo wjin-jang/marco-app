@@ -71,6 +71,35 @@ struct VisitTrackerTests {
     #expect(VisitRules().geofenceSlots == 19)
   }
 
+  @Test("A walk to the end of Brighton pier does not count as leaving the UK")
+  func coastlineGrace() {
+    var tracker = VisitTracker(catalogue: catalogue)
+    var events = tracker.handle(fix(50.8225, -0.1372, after: 0))  // Brighton seafront
+    for second in stride(from: 60.0, through: 900, by: 60) {
+      events += tracker.handle(fix(50.8158, -0.1367, after: second))  // pier end, outside the coastline
+    }
+    events += tracker.handle(fix(50.8225, -0.1372, after: 960))
+    let borderEvents = events.filter {
+      switch $0 {
+      case .enteredCountry, .leftCountry: true
+      default: false
+      }
+    }
+    #expect(borderEvents == [.enteredCountry(code: "GB", at: start)])
+    #expect(tracker.currentCountry == "GB")
+  }
+
+  @Test("Staying outside every country past the grace period departs, dated to the first fix outside")
+  func departureAfterGrace() {
+    var tracker = VisitTracker(catalogue: catalogue)
+    _ = tracker.handle(fix(51.5074, -0.1278, after: 0))
+    var events = tracker.handle(fix(50.5, 0.5, after: 600))  // mid-Channel, on a ferry
+    #expect(events.isEmpty)
+    events = tracker.handle(fix(50.5, 0.5, after: 600 + VisitRules().departureGraceSeconds))
+    #expect(events == [.leftCountry(code: "GB", at: start + 600)])
+    #expect(tracker.currentCountry == nil)
+  }
+
   @Test("Wildly inaccurate fixes are ignored, so they cannot flip the country")
   func badFixIgnored() {
     var tracker = VisitTracker(catalogue: catalogue)

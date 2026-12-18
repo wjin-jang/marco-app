@@ -30,17 +30,48 @@ public struct Coordinate: Codable, Hashable, Sendable {
   }
 }
 
-/// One or more closed polygons, such as a country made of several islands.
-public struct GeoShape: Codable, Hashable, Sendable {
-  /// Each polygon is a ring of points; the last point joins back to the first.
-  public var polygons: [[Coordinate]]
+/// A country's outline: one or more closed rings, such as a mainland, islands and lakes.
+///
+/// Uses the even-odd rule across all rings, so a point inside an island is inside the shape
+/// and a point inside a hole (a ring within a ring) is not.
+public struct GeoShape: Hashable, Sendable {
+  /// Each ring is a list of points; the last point joins back to the first.
+  public let polygons: [[Coordinate]]
+  /// One bounding box per ring, so most rings are skipped without walking their points.
+  private let bounds: [Bounds]
+
+  private struct Bounds: Hashable, Sendable {
+    var minLatitude: Double
+    var maxLatitude: Double
+    var minLongitude: Double
+    var maxLongitude: Double
+
+    init(_ ring: [Coordinate]) {
+      minLatitude = ring.map(\.latitude).min() ?? 0
+      maxLatitude = ring.map(\.latitude).max() ?? 0
+      minLongitude = ring.map(\.longitude).min() ?? 0
+      maxLongitude = ring.map(\.longitude).max() ?? 0
+    }
+
+    func contains(_ point: Coordinate) -> Bool {
+      (minLatitude...maxLatitude).contains(point.latitude)
+        && (minLongitude...maxLongitude).contains(point.longitude)
+    }
+  }
 
   public init(polygons: [[Coordinate]]) {
     self.polygons = polygons
+    self.bounds = polygons.map(Bounds.init)
   }
 
+  public var isEmpty: Bool { polygons.isEmpty }
+
   public func contains(_ point: Coordinate) -> Bool {
-    polygons.contains { Self.ring($0, contains: point) }
+    var inside = false
+    for (ring, box) in zip(polygons, bounds) where box.contains(point) && Self.ring(ring, contains: point) {
+      inside.toggle()
+    }
+    return inside
   }
 
   /// Even-odd ray casting, treating longitude as x and latitude as y.
