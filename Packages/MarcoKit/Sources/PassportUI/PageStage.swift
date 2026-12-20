@@ -42,6 +42,8 @@ public final class PageStage {
   nonisolated static let edgeTolerance: Float = 0.003
   /// How far outside the page an item must be to count as escaped.
   nonisolated static let escapeMargin: Float = 0.02
+  /// Seconds an item may sit wedged just past an edge before it is slid back in.
+  nonisolated static let wedgedGrace: Double = 0.3
   nonisolated static let itemPrefix = "item:"
 
   private var items: [StageItem] = []
@@ -243,12 +245,23 @@ public final class PageStage {
     }
   }
 
+  /// Slides back in any item that is off the page: at once if it is well clear of the walls, or
+  /// after a moment if it is wedged into one. "Off the page" is the same test the measurements use,
+  /// so an item can never be counted off the page without being rescued.
   private func rescueEscapedItems() {
     let limit = page / 2 + Self.escapeMargin
     let ceiling = PageStageGeometry.wallHeight(page) + 0.05
     for item in items where item.state.isFree {
       let p = item.entity.position(relativeTo: root)
-      guard abs(p.x) > limit.x || abs(p.z) > limit.y || p.y < -0.03 || p.y > ceiling else { continue }
+      if isOnPage(item) {
+        item.offPageSince = nil
+        continue
+      }
+      let clear = abs(p.x) > limit.x || abs(p.z) > limit.y || p.y < -0.03 || p.y > ceiling
+      let since = item.offPageSince ?? clock
+      item.offPageSince = since
+      guard clear || clock - since >= Self.wedgedGrace else { continue }
+      item.offPageSince = nil
       counters.escapes += 1
       let edge: EntrySide = p.x >= 0 ? .right : .left
       let laneLimit = page.y / 2 - ArrivalPlan.maxReach
@@ -345,6 +358,8 @@ private final class StageItem {
   let reach: Float
   var state = State.free
   var lastX: Float?
+  /// Page time when it was first seen off the page, while it stays there.
+  var offPageSince: Double?
 
   init(id: String, entity: ModelEntity, reach: Float) {
     self.id = id
