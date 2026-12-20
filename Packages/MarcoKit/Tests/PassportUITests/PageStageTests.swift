@@ -84,6 +84,25 @@ struct DriftWatchTests {
   }
 }
 
+@Suite("Frame rate")
+struct FrameWatchTests {
+  @Test("A steady 60 fps with the odd fast frame has no stutters")
+  func steadySixty() {
+    var watch = FrameWatch()
+    for frame in 0..<600 { watch.record(frame.isMultiple(of: 50) ? 1 / 120 : 1 / 60) }
+    #expect(watch.droppedPerSecond == 0)
+    #expect(abs(watch.framesPerSecond - 61) < 2)
+  }
+
+  @Test("Long frames at 120 fps count as stutters")
+  func stuttersAtOneTwenty() {
+    var watch = FrameWatch()
+    for frame in 0..<1_200 { watch.record(frame.isMultiple(of: 100) ? 1 / 30 : 1 / 120) }
+    #expect(watch.usualFrameTime == 1.0 / 120)
+    #expect(watch.droppedPerSecond > 1 && watch.droppedPerSecond < 2)
+  }
+}
+
 @Suite("Self-test pass marks")
 @MainActor
 struct SelfTestJudgingTests {

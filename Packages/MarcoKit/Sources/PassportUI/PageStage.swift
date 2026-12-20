@@ -155,6 +155,7 @@ public final class PageStage {
     reading.restingDriftMillimetres = drift.lastMillimetres
     reading.driftWindows = drift.windows
     reading.droppedFramesPerSecond = frames.droppedPerSecond
+    reading.framesPerSecond = frames.framesPerSecond
     reading.side = askedAt == nil && items.isEmpty ? nil : side
     return reading
   }
@@ -300,6 +301,8 @@ public final class PageStage {
   private func setMode(_ mode: PhysicsBodyMode, on entity: ModelEntity) {
     guard var body = entity.components[PhysicsBodyComponent.self] else { return }
     body.mode = mode
+    // Continuous collision detection only works on dynamic bodies; PhysX warns otherwise.
+    body.isContinuousCollisionDetectionEnabled = mode == .dynamic
     entity.components.set(body)
   }
 

@@ -18,7 +18,8 @@
         let drift = round.afterRest.restingDriftMillimetres.map { String(format: "%.2f mm", $0) } ?? "n/a"
         let arrival = round.afterArrival.arrivalSeconds.map { String(format: "%.2f s", $0) } ?? "n/a"
         let verdict = round.passed ? "ok" : round.failures.joined(separator: "; ")
-        return "\(round.number) \(round.side.rawValue): arrival \(arrival), drift \(drift), "
+        let fps = String(format: "%.0f fps", round.afterRest.framesPerSecond)
+        return "\(round.number) \(round.side.rawValue): arrival \(arrival), drift \(drift), \(fps), "
           + "escapes \(round.afterRest.escapes): \(verdict)"
       }
       .joined(separator: "\n")

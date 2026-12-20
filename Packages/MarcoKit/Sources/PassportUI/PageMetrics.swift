@@ -26,8 +26,10 @@ public struct PageReading: Sendable, Equatable, Codable {
   public var restingDriftMillimetres: Double?
   /// How many 3 s stillness windows have been measured since the arrival began.
   public var driftWindows = 0
-  /// Frames that took more than 1.5 times the screen's frame time, per second.
+  /// Frames that took more than 1.5 times the usual frame time, per second.
   public var droppedFramesPerSecond: Double = 0
+  /// Frames drawn per second since the arrival began.
+  public var framesPerSecond: Double = 0
   /// The side items were last asked to come in from.
   public var side: EntrySide?
 
@@ -44,7 +46,7 @@ public struct PageReading: Sendable, Equatable, Codable {
       "items \(items)  on \(onPage)  off \(offPage)",
       "sliding \(sliding)  waiting \(waiting)",
       "escapes \(escapes)  seen \(seenAppearing)  wrong side \(wrongSide)",
-      String(format: "dropped %.1f/s", droppedFramesPerSecond),
+      String(format: "%.0f fps, dropped %.1f/s", framesPerSecond, droppedFramesPerSecond),
     ]
     if let arrivalSeconds { lines.append(String(format: "arrival %.2f s", arrivalSeconds)) }
     if let restingDriftMillimetres { lines.append(String(format: "resting drift %.2f mm", restingDriftMillimetres)) }

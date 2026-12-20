@@ -116,20 +116,37 @@ struct DriftWatch {
   }
 }
 
-/// Counts frames that took noticeably longer than the screen's frame time.
+/// Measures the frame rate and counts stutters: frames that took noticeably longer than usual.
+///
+/// "Usual" is the most common frame time, not the shortest. A page drawing steadily at 60 fps on a
+/// 120 Hz screen has an occasional 1/120 s frame, and judging against that counted every normal
+/// frame as dropped.
 struct FrameWatch {
-  private var shortest: Float = .infinity
+  /// Frame times rounded to the nearest 1/240 s, counted.
+  private var histogram: [Int: Int] = [:]
+  private var frames = 0
   private var elapsed: Double = 0
-  private var dropped = 0
+  private var stutters = 0
 
   mutating func record(_ deltaTime: Float) {
-    // The shortest frame seen is the screen's frame time: 1/120 s on a ProMotion iPhone.
-    shortest = min(shortest, max(deltaTime, 1 / 125))
+    let bucket = Int((Double(deltaTime) * 240).rounded())
+    histogram[bucket, default: 0] += 1
+    frames += 1
     elapsed += Double(deltaTime)
-    if deltaTime > shortest * 1.5 { dropped += 1 }
+    if frames > 10, Double(deltaTime) > usualFrameTime * 1.5 { stutters += 1 }
+  }
+
+  /// The most common frame time, in seconds.
+  var usualFrameTime: Double {
+    guard let mode = histogram.max(by: { $0.value < $1.value })?.key, mode > 0 else { return 1 / 60 }
+    return Double(mode) / 240
+  }
+
+  var framesPerSecond: Double {
+    elapsed > 0 ? Double(frames) / elapsed : 0
   }
 
   var droppedPerSecond: Double {
-    elapsed > 0 ? Double(dropped) / elapsed : 0
+    elapsed > 0 ? Double(stutters) / elapsed : 0
   }
 }
