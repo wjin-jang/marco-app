@@ -51,3 +51,19 @@ jobs:
           xcodebuild -project Marco.xcodeproj -scheme MarcoAuthoring
           -destination 'platform=macOS'
           -derivedDataPath DerivedData build CODE_SIGNING_ALLOWED=NO
+
+  selftest:
+    name: Page self-test (simulator)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, run and judge the page self-test
+        run: scripts/selftest-sim.sh
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-result
+          path: selftest-result.txt
+          if-no-files-found: ignore

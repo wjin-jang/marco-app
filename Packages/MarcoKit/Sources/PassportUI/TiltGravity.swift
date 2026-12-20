@@ -28,6 +28,12 @@ public struct TiltGravity: Sendable {
 
   public init() {}
 
+  /// Forgets the holding angle, so the next reading becomes level.
+  public mutating func reset() {
+    neutral = nil
+    smoothedShake = .zero
+  }
+
   /// - Parameters:
   ///   - gravity: device gravity in g, device axes (Core Motion's `CMDeviceMotion.gravity`).
   ///   - userAcceleration: device acceleration without gravity, in g.

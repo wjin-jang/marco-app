@@ -23,6 +23,8 @@ public struct PagePhysics: Hashable, Sendable {
   public var entrySpeed: Float = 0.9
   /// Seconds between one item and the next sliding in.
   public var entryInterval: Double = 0.05
+  /// Seconds between the page turn landing and the first item sliding in.
+  public var entryDelay: Double = 0.3
 
   public init() {}
 
