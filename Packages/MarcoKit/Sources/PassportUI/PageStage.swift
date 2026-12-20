@@ -50,6 +50,8 @@ public final class PageStage {
   private var queue: [Queued] = []
   /// Seconds of page time: the sum of rendered frame times since the stage was made.
   public private(set) var clock: Double = 0
+  /// Frames rendered since the stage was made.
+  public private(set) var frameCount = 0
   private var askedAt: Double?
   private var arrivalBegins: Double?
   private var side = EntrySide.right
@@ -172,6 +174,7 @@ public final class PageStage {
   func tick(deltaTime: Float) {
     guard deltaTime > 0 else { return }
     clock += Double(deltaTime)
+    frameCount += 1
     frames.record(deltaTime)
     spawnDueItems()
     guideSlidingItems(deltaTime: deltaTime)

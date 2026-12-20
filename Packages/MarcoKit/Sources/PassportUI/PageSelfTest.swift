@@ -78,6 +78,8 @@ public enum PageSelfTest {
     progress: (String) -> Void = { _ in }
   ) async -> Report {
     var report = Report(items: items.count, judgesFrameRate: judgesFrameRate, rounds: [])
+    progress("Waiting for the page to render steadily")
+    await warmUp(stage: stage)
     for number in 1...max(rounds, 1) {
       let side: EntrySide = number.isMultiple(of: 2) ? .left : .right
       progress("Round \(number) of \(rounds): arriving from the \(side.rawValue)")
@@ -139,6 +141,26 @@ public enum PageSelfTest {
     var judged = round
     judged.failures = failures
     return judged
+  }
+
+  /// Waits until the page has rendered at least `minimumFramesPerSecond` for `steadySeconds` in a
+  /// row. Right after launch a simulator can render at 2 fps while it loads; physics then runs
+  /// behind page time and round 1 would measure the loading, not the page.
+  static func warmUp(
+    stage: PageStage,
+    minimumFramesPerSecond: Int = 20,
+    steadySeconds: Int = 2,
+    giveUpAfter: Duration = .seconds(60)
+  ) async {
+    let giveUp = ContinuousClock.now + giveUpAfter
+    var steady = 0
+    var lastCount = stage.frameCount
+    while steady < steadySeconds, ContinuousClock.now < giveUp {
+      try? await Task.sleep(for: .seconds(1))
+      let count = stage.frameCount
+      steady = count - lastCount >= minimumFramesPerSecond ? steady + 1 : 0
+      lastCount = count
+    }
   }
 
   /// Waits until `done` or until `seconds` of page time have passed.
