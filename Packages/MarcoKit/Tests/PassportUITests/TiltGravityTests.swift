@@ -38,4 +38,28 @@ struct TiltGravityTests {
     for _ in 0..<(60 * 15) { gravity = tilt.update(gravity: SIMD3(0.4, -0.9, 0), deltaTime: 1 / 60) }
     #expect(abs(gravity.x) < 0.05)
   }
+
+  @Test("Moving the phone up presses items down; stopping at the top lifts them off the page")
+  func toss() {
+    var lift = TiltGravity()
+    _ = lift.update(gravity: flat, deltaTime: 0)
+    // Face up, device +z is up. Slowing down at the top of a lift is a downward acceleration.
+    let stopping = lift.update(gravity: flat, userAcceleration: SIMD3(0, 0, -1), deltaTime: 1 / 60)
+    #expect(stopping.y > -TiltGravity.g * 0.5, "items get lighter and can leave the page")
+
+    var press = TiltGravity()
+    _ = press.update(gravity: flat, deltaTime: 0)
+    let rising = press.update(gravity: flat, userAcceleration: SIMD3(0, 0, 1), deltaTime: 1 / 60)
+    #expect(rising.y < -TiltGravity.g * 1.5, "items are pressed into the page")
+  }
+
+  @Test("A hard sideways jolt is capped, and so is a toss")
+  func capped() {
+    var tilt = TiltGravity()
+    _ = tilt.update(gravity: flat, deltaTime: 0)
+    var gravity = SIMD3<Float>.zero
+    for _ in 0..<10 { gravity = tilt.update(gravity: flat, userAcceleration: SIMD3(-20, 0, -20), deltaTime: 1 / 60) }
+    #expect(gravity.x <= Float(tilt.maxPush) * TiltGravity.g + 0.01)
+    #expect(gravity.y <= Float(tilt.maxToss - 1) * TiltGravity.g + 0.01)
+  }
 }

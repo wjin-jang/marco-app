@@ -12,14 +12,20 @@ public struct TiltGravity: Sendable {
   public var settleTime: Double = 2.5
   /// How strongly a change in tilt pushes items, as a multiple of real gravity.
   public var tiltGain: Double = 2
-  /// How strongly a shake throws items.
-  public var shakeGain: Double = 1
+  /// How strongly a shake throws items sideways.
+  public var shakeGain: Double = 1.5
+  /// How strongly moving the phone up and down tosses items into the air, like jerking a tray.
+  public var tossGain: Double = 1.5
+  /// How much of each new acceleration reading reaches the items (0 to 1). Higher feels snappier.
+  public var shakeResponse: Double = 0.7
   /// Tilt changes smaller than this (in g) are ignored, so hand tremor doesn't jiggle resting items.
   public var tiltDeadzone: Double = 0.02
   /// Accelerations smaller than this (in g) are not shakes, just a hand moving.
   public var shakeDeadzone: Double = 0.12
   /// The strongest sideways push, as a multiple of gravity. Keeps a jolt from firing items through walls.
-  public var maxPush: Double = 1.5
+  public var maxPush: Double = 3
+  /// The strongest upward toss, as a multiple of gravity.
+  public var maxToss: Double = 3
 
   static let g: Float = 9.81
 
@@ -50,15 +56,18 @@ public struct TiltGravity: Sendable {
     neutral = reference + (gravity - reference) * blend
 
     let tilt = Self.softDeadzone(gravity - reference, tiltDeadzone) * tiltGain
-    // Shaking the phone one way should throw items the other way, like a real box. Smoothed, so
-    // sensor noise doesn't reach the page.
-    smoothedShake += (userAcceleration - smoothedShake) * 0.35
-    let shake = -Self.softDeadzone(smoothedShake, shakeDeadzone) * shakeGain
-    var push = tilt + shake
+    // Moving the phone one way throws items the other way, like a real tray: speed it up and they
+    // lag behind, stop it and they carry on. Lightly smoothed, so sensor noise doesn't reach them.
+    smoothedShake += (userAcceleration - smoothedShake) * shakeResponse
+    let shake = -Self.softDeadzone(smoothedShake, shakeDeadzone)
+    var push = tilt + shake * shakeGain
     let sideways = (push.x * push.x + push.y * push.y).squareRoot()
     if sideways > maxPush { push *= maxPush / sideways }
+    // Device +z points out of the screen, towards the camera: scene +y. Jerking the phone up
+    // presses items down; stopping at the top, or jerking it down, lifts them off the page.
+    let toss = min(max(shake.z * tossGain, -maxToss), maxToss)
     // Device +x is screen right (scene +x); device +y is screen top (scene -z).
-    return SIMD3(Float(push.x) * Self.g, -Self.g, Float(-push.y) * Self.g)
+    return SIMD3(Float(push.x) * Self.g, Float(toss - 1) * Self.g, Float(-push.y) * Self.g)
   }
 
   /// Shrinks a vector's length by `threshold`, down to zero, keeping its direction.

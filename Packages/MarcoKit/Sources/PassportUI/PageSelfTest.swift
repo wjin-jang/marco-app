@@ -42,18 +42,20 @@ public enum PageSelfTest {
     }
   }
 
-  /// A step of injected tilt: a push along the page in multiples of gravity, held for `seconds`.
+  /// A step of injected motion, in multiples of gravity (x right, y up, z down the screen), held
+  /// for `seconds`.
   struct TiltStep {
-    var push: SIMD2<Float>
+    var push: SIMD3<Float>
     var seconds: Double
   }
 
-  /// Tilts each way, then a hard shake back and forth.
+  /// Tilts each way, a hard shake back and forth, then hard tosses into the air.
   static let shaking: [TiltStep] =
     [
-      TiltStep(push: [1, 0], seconds: 1), TiltStep(push: [-1, 0], seconds: 1),
-      TiltStep(push: [0, 1], seconds: 1), TiltStep(push: [0, -1], seconds: 1),
-    ] + (0..<10).map { TiltStep(push: [$0.isMultiple(of: 2) ? 1.5 : -1.5, 0.4], seconds: 0.1) }
+      TiltStep(push: [1, 0, 0], seconds: 1), TiltStep(push: [-1, 0, 0], seconds: 1),
+      TiltStep(push: [0, 0, 1], seconds: 1), TiltStep(push: [0, 0, -1], seconds: 1),
+    ] + (0..<10).map { TiltStep(push: [$0.isMultiple(of: 2) ? 3 : -3, 0, 0.4], seconds: 0.1) }
+    + (0..<6).map { TiltStep(push: [0, $0.isMultiple(of: 2) ? 3 : -1, 0], seconds: 0.15) }
 
   /// Whether dropped frames count against a round. The simulator on a cloud Mac renders without
   /// a graphics card, so its frame rate says nothing about the phone's.
@@ -99,7 +101,7 @@ public enum PageSelfTest {
 
     progress("Round \(number): tilting and shaking")
     for step in shaking {
-      stage.motion.injectedPush = SIMD3(step.push.x, 0, step.push.y) * TiltGravity.g
+      stage.motion.injectedPush = step.push * TiltGravity.g
       await pause(step.seconds, stage: stage)
     }
     stage.motion.injectedPush = .zero

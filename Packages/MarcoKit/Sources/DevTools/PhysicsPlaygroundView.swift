@@ -111,6 +111,7 @@
           slider("Gravity × real", $physics.gravityScale, 0...3)
           slider("Tilt strength", $physics.tiltGain, 0...6)
           slider("Shake strength", $physics.shakeGain, 0...4)
+          slider("Toss strength (up and down)", $physics.tossGain, 0...4)
           slider("Seconds to settle at a new angle", $physics.settleTime, 0.5...8)
         }
         Section("Surface") {
@@ -159,6 +160,7 @@
         ("angularDamping", Double(physics.angularDamping)),
         ("tiltGain", physics.tiltGain),
         ("shakeGain", physics.shakeGain),
+        ("tossGain", physics.tossGain),
         ("settleTime", physics.settleTime),
         ("entryDelay", physics.entryDelay),
         ("entrySpeed", Double(physics.entrySpeed)),

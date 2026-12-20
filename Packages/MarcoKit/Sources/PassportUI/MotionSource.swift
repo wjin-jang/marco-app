@@ -17,7 +17,8 @@ public final class MotionSource {
   /// screen). While set, the sensors are ignored.
   public var injectedPush: SIMD3<Float>?
 
-  /// The sideways push to apply to items, in m/s² along the page. Zero when the phone is still.
+  /// The push to apply to items, in m/s²: x and z along the page, y up towards the camera.
+  /// Zero when the phone is still.
   public var push: SIMD3<Float> { injectedPush ?? smoothedPush }
 
   private var smoothedPush = SIMD3<Float>.zero
@@ -30,7 +31,7 @@ public final class MotionSource {
   #endif
 
   /// How much of each new reading reaches the output (0 to 1). Lower is smoother.
-  static let smoothing: Float = 0.35
+  static let smoothing: Float = 0.6
 
   public init() {}
 
@@ -70,6 +71,7 @@ public final class MotionSource {
   public func configure(_ physics: PagePhysics) {
     tilt.tiltGain = physics.tiltGain
     tilt.shakeGain = physics.shakeGain
+    tilt.tossGain = physics.tossGain
     tilt.settleTime = physics.settleTime
   }
 
@@ -77,7 +79,9 @@ public final class MotionSource {
     let deltaTime = lastTimestamp.map { timestamp - $0 } ?? 0
     lastTimestamp = timestamp
     let scene = tilt.update(gravity: gravity, userAcceleration: acceleration, deltaTime: deltaTime)
-    let target = SIMD3<Float>(scene.x, 0, scene.z)
+    // Everything except steady gravity, which the scene already has: sideways tilt and shake,
+    // and the up-and-down toss.
+    let target = SIMD3<Float>(scene.x, scene.y + TiltGravity.g, scene.z)
     // Snap to exactly zero once still, so resting items get no force at all and can sleep.
     smoothedPush = target == .zero ? .zero : smoothedPush + (target - smoothedPush) * Self.smoothing
   }
