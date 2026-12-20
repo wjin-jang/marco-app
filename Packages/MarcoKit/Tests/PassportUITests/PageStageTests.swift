@@ -45,6 +45,7 @@ struct ArrivalPlanTests {
   }
 
   @Test("Thirty items finish arriving within the pass mark")
+  @MainActor
   func thirtyInTime() {
     let physics = PagePhysics.standard
     let lastStart = physics.entryDelay + Double(29) * physics.entryInterval

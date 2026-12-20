@@ -33,16 +33,16 @@ public final class PageStage {
   let motion: MotionSource
 
   /// Width of every page in metres. The height follows the screen's shape.
-  public static let pageWidth: Float = 0.3
+  public nonisolated static let pageWidth: Float = 0.3
   /// A narrow field of view keeps the view close to straight-on, like a page held in the hand.
-  static let fieldOfView: Float = 18
+  nonisolated static let fieldOfView: Float = 18
   /// Thickness of the invisible walls, so a hard shake can't push anything through.
-  static let wallThickness: Float = 0.3
+  nonisolated static let wallThickness: Float = 0.3
   /// How far past an edge an item may sit (contact slop) and still count as on the page.
-  static let edgeTolerance: Float = 0.003
+  nonisolated static let edgeTolerance: Float = 0.003
   /// How far outside the page an item must be to count as escaped.
-  static let escapeMargin: Float = 0.02
-  static let itemPrefix = "item:"
+  nonisolated static let escapeMargin: Float = 0.02
+  nonisolated static let itemPrefix = "item:"
 
   private var items: [StageItem] = []
   private var queue: [Queued] = []

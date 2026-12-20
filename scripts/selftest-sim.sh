@@ -9,13 +9,18 @@ DERIVED="${DERIVED_DATA:-.build/DerivedData}"
 BUNDLE_ID="com.wjinjang.Marco"
 
 TYPE=$(xcrun simctl list devicetypes -j | python3 -c '
-import json, sys
-types = [t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if "iPhone" in t["name"]]
-pro_max = [t for t in types if "Pro-Max" in t]
-print((pro_max or types)[-1])')
+import json, re, sys
+names = {t["name"]: t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["name"].startswith("iPhone")}
+def generation(name):
+    match = re.search(r"\d+", name)
+    return int(match.group()) if match else 0
+pro_max = [n for n in names if n.endswith("Pro Max")]
+print(names[max(pro_max or names, key=generation)])')
+# Plain iOS runtimes only (some images also carry device-specific ones such as iOS-27-2-iPhone19-4).
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
-import json, sys
-runtimes = [r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
+import json, re, sys
+runtimes = [r["identifier"] for r in json.load(sys.stdin)["runtimes"]
+            if r["platform"] == "iOS" and r["isAvailable"] and re.search(r"iOS-[0-9]+-[0-9]+$", r["identifier"])]
 print(runtimes[-1])')
 echo "› Simulator: $TYPE on $RUNTIME"
 UDID=$(xcrun simctl create "Marco self-test" "$TYPE" "$RUNTIME")
