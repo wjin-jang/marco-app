@@ -115,9 +115,17 @@ struct SelfTestJudgingTests {
     #expect(!round { $0.afterRest.droppedFramesPerSecond = 2 }.passed)
   }
 
+  @Test("Dropped frames are not judged where the frame rate means nothing")
+  func frameRateOptional() {
+    var slow = round { _ in }
+    slow.afterRest.droppedFramesPerSecond = 20
+    #expect(!PageSelfTest.judged(slow, frameRate: true).passed)
+    #expect(PageSelfTest.judged(slow, frameRate: false).passed)
+  }
+
   @Test("The console line says PASS or FAIL first, then the JSON")
   func consoleLine() {
-    let report = PageSelfTest.Report(items: 30, rounds: [round { _ in }])
+    let report = PageSelfTest.Report(items: 30, judgesFrameRate: true, rounds: [round { _ in }])
     #expect(report.consoleLine.hasPrefix("MARCO-SELFTEST PASS {"))
   }
 }

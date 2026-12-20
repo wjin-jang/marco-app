@@ -29,6 +29,7 @@ public enum PageSelfTest {
 
   public struct Report: Sendable, Codable, Equatable {
     public var items: Int
+    public var judgesFrameRate: Bool
     public var rounds: [Round]
     public var passed: Bool { rounds.allSatisfy(\.passed) }
 
@@ -54,19 +55,32 @@ public enum PageSelfTest {
       TiltStep(push: [0, 1], seconds: 1), TiltStep(push: [0, -1], seconds: 1),
     ] + (0..<10).map { TiltStep(push: [$0.isMultiple(of: 2) ? 1.5 : -1.5, 0.4], seconds: 0.1) }
 
+  /// Whether dropped frames count against a round. The simulator on a cloud Mac renders without
+  /// a graphics card, so its frame rate says nothing about the phone's.
+  public static var judgesFrameRate: Bool {
+    #if targetEnvironment(simulator)
+      false
+    #else
+      true
+    #endif
+  }
+
   /// Runs `rounds` rounds of `items` on `stage`, reporting progress as it goes.
+  ///
+  /// Waits are measured in page time (rendered frame time), so a slow simulator runs the same
+  /// script as the phone, just more slowly.
   public static func run(
     stage: PageStage,
     items: [Collectible],
     rounds: Int = 3,
     progress: (String) -> Void = { _ in }
   ) async -> Report {
-    var report = Report(items: items.count, rounds: [])
+    var report = Report(items: items.count, judgesFrameRate: judgesFrameRate, rounds: [])
     for number in 1...max(rounds, 1) {
       let side: EntrySide = number.isMultiple(of: 2) ? .left : .right
       progress("Round \(number) of \(rounds): arriving from the \(side.rawValue)")
       let round = await runRound(number: number, side: side, stage: stage, items: items, progress: progress)
-      report.rounds.append(round)
+      report.rounds.append(judged(round, frameRate: judgesFrameRate))
     }
     stage.motion.injectedPush = nil
     return report
@@ -86,7 +100,7 @@ public enum PageSelfTest {
     progress("Round \(number): tilting and shaking")
     for step in shaking {
       stage.motion.injectedPush = SIMD3(step.push.x, 0, step.push.y) * TiltGravity.g
-      await pause(step.seconds)
+      await pause(step.seconds, stage: stage)
     }
     stage.motion.injectedPush = .zero
     let afterShaking = stage.currentReading()
@@ -96,14 +110,13 @@ public enum PageSelfTest {
     // Two windows: the first lets anything still rolling from the shake come to rest.
     let afterRest = await waitUntil(seconds: 12, stage: stage) { $0.driftWindows >= windows + 2 }
 
-    let round = Round(
+    return Round(
       number: number, side: side, afterArrival: afterArrival, afterShaking: afterShaking, afterRest: afterRest,
       failures: [])
-    return judged(round)
   }
 
   /// Applies the pass marks to a round.
-  static func judged(_ round: Round) -> Round {
+  static func judged(_ round: Round, frameRate: Bool = true) -> Round {
     var failures: [String] = []
     let arrival = round.afterArrival
     if !arrival.isSettledOnPage { failures.append("not every item reached the page") }
@@ -118,7 +131,7 @@ public enum PageSelfTest {
     } else {
       failures.append("resting drift was never measured")
     }
-    if round.afterRest.droppedFramesPerSecond > PassMark.droppedFramesPerSecond {
+    if frameRate, round.afterRest.droppedFramesPerSecond > PassMark.droppedFramesPerSecond {
       failures.append(String(format: "%.1f dropped frames per second", round.afterRest.droppedFramesPerSecond))
     }
     var judged = round
@@ -126,21 +139,29 @@ public enum PageSelfTest {
     return judged
   }
 
+  /// Waits until `done` or until `seconds` of page time have passed.
   private static func waitUntil(
     seconds: Double,
     stage: PageStage,
     _ done: (PageReading) -> Bool
   ) async -> PageReading {
-    let deadline = Date.now.addingTimeInterval(seconds)
+    let deadline = stage.clock + seconds
+    // A page that stops rendering would never reach its page-time deadline.
+    let giveUp = Date.now.addingTimeInterval(seconds * 10)
     var reading = stage.currentReading()
-    while !done(reading), Date.now < deadline {
-      await pause(0.05)
+    while !done(reading), stage.clock < deadline, Date.now < giveUp {
+      try? await Task.sleep(for: .milliseconds(20))
       reading = stage.currentReading()
     }
     return reading
   }
 
-  private static func pause(_ seconds: Double) async {
-    try? await Task.sleep(for: .seconds(seconds))
+  /// Waits for `seconds` of page time.
+  private static func pause(_ seconds: Double, stage: PageStage) async {
+    let end = stage.clock + seconds
+    let giveUp = Date.now.addingTimeInterval(seconds * 10)
+    while stage.clock < end, Date.now < giveUp {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
   }
 }

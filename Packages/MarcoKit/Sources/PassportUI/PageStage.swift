@@ -46,7 +46,8 @@ public final class PageStage {
 
   private var items: [StageItem] = []
   private var queue: [Queued] = []
-  private var clock: Double = 0
+  /// Seconds of page time: the sum of rendered frame times since the stage was made.
+  public private(set) var clock: Double = 0
   private var askedAt: Double?
   private var arrivalBegins: Double?
   private var side = EntrySide.right
@@ -58,7 +59,7 @@ public final class PageStage {
   var frameUpdates: EventSubscription?
 
   /// The page size for a screen of the given width-to-height ratio.
-  public static func pageSize(aspect: Float) -> SIMD2<Float> {
+  public nonisolated static func pageSize(aspect: Float) -> SIMD2<Float> {
     let aspect = aspect > 0 ? aspect : 0.46
     return [pageWidth, pageWidth / aspect]
   }
@@ -287,10 +288,13 @@ public final class PageStage {
 
   // MARK: - Helpers
 
+  /// Whether an item is between the walls. The walls are solid and sit at the screen edges, so an
+  /// item whose centre is inside them is on the page. (A rotated item's visual bounds are a loose
+  /// box that pokes past the walls, so they can't be used for this.)
   private func isOnPage(_ item: StageItem) -> Bool {
-    let bounds = item.entity.visualBounds(relativeTo: root)
+    let p = item.entity.position(relativeTo: root)
     let half = page / 2 + Self.edgeTolerance
-    return bounds.min.x >= -half.x && bounds.max.x <= half.x && bounds.min.z >= -half.y && bounds.max.z <= half.y
+    return abs(p.x) <= half.x && abs(p.z) <= half.y && p.y > -0.03
   }
 
   private func setMode(_ mode: PhysicsBodyMode, on entity: ModelEntity) {

@@ -8,7 +8,7 @@ public struct PageReading: Sendable, Equatable, Codable {
   public var items = 0
   /// Items let go onto the page and lying within its edges.
   public var onPage = 0
-  /// Items let go onto the page but now outside its edges. Should always be 0.
+  /// Items let go onto the page whose centre is now outside the walls. Should always be 0.
   public var offPage = 0
   /// Items being slid in from the edge right now.
   public var sliding = 0
