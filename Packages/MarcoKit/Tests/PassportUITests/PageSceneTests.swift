@@ -11,19 +11,19 @@ import Testing
 struct PageSceneTests {
   let page = SIMD2<Float>(0.3, 0.65)
 
-  @Test("Items start inside the page at the entry edge and slide away from it", arguments: [0, 1, 7, 29])
+  @Test("Items start hidden beyond the entry edge and are thrown onto the page", arguments: [0, 1, 7, 29])
   func entryFromTheSide(index: Int) {
     for edge in [HorizontalEdge.trailing, .leading] {
+      let side: Float = edge == .trailing ? 1 : -1
       let entry = PageSceneView.entry(index: index, page: page, edge: edge, speed: 0.9)
-      #expect(abs(entry.position.x) < page.x / 2, "inside the side walls")
-      #expect(abs(entry.position.x) > page.x / 4, "near the edge, not the middle")
+      // The tallest placeholder, a 9 cm miniature, reaches about 5 cm from its centre.
+      #expect(entry.position.x * side > page.x / 2 + 0.05, "fully off-screen, so it is never seen appearing")
+      #expect(
+        entry.position.x * side < page.x / 2 + PageSceneView.wallThickness - 0.05,
+        "clear of the backstop behind the side wall")
       #expect(abs(entry.position.z) < page.y / 2, "inside the top and bottom walls")
       #expect(entry.position.y > 0.045, "clear of the floor, even for a standing miniature")
-      if edge == .trailing {
-        #expect(entry.position.x > 0 && entry.velocity.x < 0)
-      } else {
-        #expect(entry.position.x < 0 && entry.velocity.x > 0)
-      }
+      #expect(entry.velocity.x * side < 0, "moving onto the page")
     }
   }
 

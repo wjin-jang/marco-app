@@ -29,8 +29,21 @@ public struct PageSceneView: View {
   /// A narrow field of view keeps the view close to straight-on, like looking at a page in your hand,
   /// without the fisheye stretch of a wide lens near the edges.
   static let fieldOfView: Float = 18
-  /// Gives the page turn time to finish before the first item arrives.
-  static let turnSettleSeconds = 0.2
+  /// How far beyond the screen edge items start: more than the largest placeholder's half-size, so
+  /// nothing is seen appearing.
+  static let offscreenMargin: Float = 0.07
+  /// Thickness of the invisible walls. The gap between a side wall and the backstop behind it is
+  /// where items wait off-screen before sliding in.
+  static let wallThickness: Float = 0.3
+  /// Sideways pull, in metres per second squared, on an item that has stalled before it is fully on
+  /// the page, as if someone were dragging it in. Strong enough to beat friction.
+  static let arrivalPull: Float = 6
+  /// Below this inward speed, in metres per second, an arriving item counts as stalled.
+  static let stallSpeed: Float = 0.25
+  /// Collision groups of the left and right walls. An arriving item ignores the wall on its side
+  /// until it is fully on the page, then the wall closes behind it.
+  static let leftWallGroup = CollisionGroup(rawValue: 1 << 1)
+  static let rightWallGroup = CollisionGroup(rawValue: 1 << 2)
 
   public init(
     collectibles: [Collectible],
@@ -74,11 +87,18 @@ public struct PageSceneView: View {
     var ids: [String]
   }
 
-  /// Scene state that SwiftUI must not observe: the physics settings the bodies already have, and
-  /// the per-frame subscription that pushes items around as the phone tilts.
+  /// Scene state that SwiftUI must not observe: the physics settings the bodies already have, the
+  /// per-frame subscription that pushes items around, and the items still sliding in from off-screen.
   private final class AppliedPhysics {
     var physics: PagePhysics?
     var frameUpdates: EventSubscription?
+    var arriving: [String: Arrival] = [:]
+  }
+
+  /// An item on its way in: the side it comes from (+1 right, -1 left) and where it was last frame.
+  private struct Arrival {
+    var side: Float
+    var lastX: Float?
   }
 
   /// Where an item starts and how it moves as it arrives.
@@ -96,9 +116,6 @@ public struct PageSceneView: View {
     }
     let ids = collectibles.map(\.id)
     arrived.removeAll { !ids.contains($0) }
-    if arrived.isEmpty {
-      try? await Task.sleep(for: .seconds(Self.turnSettleSeconds))
-    }
     for id in ids where !arrived.contains(id) {
       guard !Task.isCancelled else { return }
       arrived.append(id)
@@ -125,9 +142,11 @@ public struct PageSceneView: View {
       // from SwiftUI 60 times a second made resting items jitter and the page flicker.
       let motion = motion
       let applied = applied
-      applied.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { _ in
+      applied.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { event in
+        let deltaTime = Float(event.deltaTime)
         MainActor.assumeIsolated {
           Self.applyTilt(motion.sceneGravity, scale: applied.physics?.gravityScale ?? 1, in: root)
+          Self.guideArrivals(applied, in: root, halfWidth: page.x / 2, deltaTime: deltaTime)
         }
       }
     } update: { content in
@@ -164,6 +183,34 @@ public struct PageSceneView: View {
     }
   }
 
+  /// Pulls items that stall on their way in from off-screen onto the page, and closes the side wall
+  /// behind each one once it is fully on the page.
+  private static func guideArrivals(_ applied: AppliedPhysics, in root: Entity, halfWidth: Float, deltaTime: Float) {
+    guard !applied.arriving.isEmpty else { return }
+    for (name, arrival) in applied.arriving {
+      guard let item = root.children.first(where: { $0.name == name }) as? ModelEntity else {
+        applied.arriving[name] = nil
+        continue
+      }
+      let bounds = item.visualBounds(relativeTo: root)
+      if bounds.max.x < halfWidth && bounds.min.x > -halfWidth {
+        if var collision = item.components[CollisionComponent.self] {
+          collision.filter = .default
+          item.components.set(collision)
+        }
+        applied.arriving[name] = nil
+        continue
+      }
+      let x = item.position(relativeTo: root).x
+      applied.arriving[name]?.lastX = x
+      guard let lastX = arrival.lastX, deltaTime > 0 else { continue }
+      let inwardSpeed = (lastX - x) * arrival.side / deltaTime
+      if inwardSpeed < stallSpeed, let body = item.components[PhysicsBodyComponent.self] {
+        item.addForce([-arrival.side * arrivalPull * body.massProperties.mass, 0, 0], relativeTo: nil)
+      }
+    }
+  }
+
   /// Adds entities for items that have just arrived and removes ones no longer on the page.
   private func sync(into root: Entity, page: SIMD2<Float>) {
     let wanted = Set(arrived)
@@ -172,6 +219,7 @@ public struct PageSceneView: View {
     }
     let present = Set(root.children.map(\.name))
     let byID = Dictionary(collectibles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let side: Float = entryEdge == .trailing ? 1 : -1
     for (index, id) in arrived.enumerated() where !present.contains(Self.itemPrefix + id) {
       guard let item = byID[id] else { continue }
       let entity = PlaceholderModels.entity(for: item, physics: physics)
@@ -180,22 +228,31 @@ public struct PageSceneView: View {
       entity.position = entry.position
       entity.orientation = simd_quatf(angle: Float(index) * 0.7, axis: simd_normalize([1, 1, 0.3]))
       entity.components.set(PhysicsMotionComponent(linearVelocity: entry.velocity, angularVelocity: entry.spin))
+      // Pass through the side wall it starts behind, until it is fully on the page.
+      if var collision = entity.components[CollisionComponent.self] {
+        let wall = side > 0 ? Self.rightWallGroup : Self.leftWallGroup
+        collision.filter = CollisionFilter(group: .default, mask: CollisionGroup.all.subtracting(wall))
+        entity.components.set(collision)
+      }
+      applied.arriving[entity.name] = Arrival(side: side)
       root.addChild(entity)
     }
   }
 
   private static let itemPrefix = "item:"
 
-  /// Just inside the entry edge, sliding across the page with a tumble, at a different height down
-  /// the page each time.
+  /// Just off-screen beyond the entry edge, thrown onto the page with a tumble, at a different
+  /// height down the page each time.
   static func entry(index: Int, page: SIMD2<Float>, edge: HorizontalEdge, speed: Float) -> Entry {
     let side: Float = edge == .trailing ? 1 : -1
     let i = Float(index)
-    // Spread items down the page in a repeating, uneven pattern.
+    // Spread items down the page in a repeating, uneven pattern, and throw some harder than others
+    // so they come to rest at different distances from the edge.
     let down = ((i * 0.618).truncatingRemainder(dividingBy: 1) - 0.5) * 0.7 * page.y
+    let throwSpeed = speed * (0.8 + 0.5 * (i * 0.37 + 0.2).truncatingRemainder(dividingBy: 1))
     return Entry(
-      position: [side * (page.x / 2 - 0.04), 0.06, down],
-      velocity: [-side * speed, 0.1, sin(i * 1.7) * speed * 0.15],
+      position: [side * (page.x / 2 + offscreenMargin), 0.05, down],
+      velocity: [-side * throwSpeed, 0.05, sin(i * 1.7) * throwSpeed * 0.15],
       spin: [sin(i * 2.3) * 6, cos(i * 1.1) * 4, -side * 7]
     )
   }
@@ -213,7 +270,7 @@ public struct PageSceneView: View {
   /// The invisible floor items rest on. The visible surface is a separate, textured mesh.
   private static func makeFloor(_ page: SIMD2<Float>) -> Entity {
     // Thick, so nothing can be pushed through it. Its top is at y = 0.
-    let size: SIMD3<Float> = [page.x + 0.6, 0.3, page.y + 0.6]
+    let size: SIMD3<Float> = [page.x + 4 * wallThickness, 0.3, page.y + 2 * wallThickness]
     let floor = Entity()
     floor.name = "page-floor"
     floor.position = [0, -0.15, 0]
@@ -224,23 +281,39 @@ public struct PageSceneView: View {
 
   /// Invisible walls at the screen edges, and a lid above where items start. Thick, so a hard
   /// shake can't push anything through them.
+  private struct WallSpec {
+    var size: SIMD3<Float>
+    var position: SIMD3<Float>
+    var group: CollisionGroup
+  }
+
   private static func makeWalls(_ pageSize: SIMD2<Float>) -> [Entity] {
     let height = wallHeight(pageSize)
-    let thickness: Float = 0.3
+    let thickness = wallThickness
     let halfX = pageSize.x / 2
     let halfZ = pageSize.y / 2
-    let longX = pageSize.x + 2 * thickness
-    let specs: [(SIMD3<Float>, SIMD3<Float>)] = [
-      ([longX, height, thickness], [0, height / 2, -halfZ - thickness / 2]),
-      ([longX, height, thickness], [0, height / 2, halfZ + thickness / 2]),
-      ([thickness, height, pageSize.y], [-halfX - thickness / 2, height / 2, 0]),
-      ([thickness, height, pageSize.y], [halfX + thickness / 2, height / 2, 0]),
-      ([longX, thickness, pageSize.y + 2 * thickness], [0, height + thickness / 2, 0]),
+    // Wide enough to also close off the off-screen gaps where items wait before sliding in.
+    let longX = pageSize.x + 4 * thickness
+    let midY = height / 2
+    let specs: [WallSpec] = [
+      WallSpec(size: [longX, height, thickness], position: [0, midY, -halfZ - thickness / 2], group: .default),
+      WallSpec(size: [longX, height, thickness], position: [0, midY, halfZ + thickness / 2], group: .default),
+      WallSpec(
+        size: [thickness, height, pageSize.y], position: [-halfX - thickness / 2, midY, 0], group: leftWallGroup),
+      WallSpec(
+        size: [thickness, height, pageSize.y], position: [halfX + thickness / 2, midY, 0], group: rightWallGroup),
+      // Backstops behind the side walls, so arriving items can't wander off.
+      WallSpec(size: [thickness, height, pageSize.y], position: [-halfX - thickness * 1.5, midY, 0], group: .default),
+      WallSpec(size: [thickness, height, pageSize.y], position: [halfX + thickness * 1.5, midY, 0], group: .default),
+      WallSpec(
+        size: [longX, thickness, pageSize.y + 2 * thickness], position: [0, height + thickness / 2, 0], group: .default),
     ]
-    return specs.map { size, position in
+    return specs.map { spec in
       let wall = Entity()
-      wall.position = position
-      wall.components.set(CollisionComponent(shapes: [.generateBox(size: size)]))
+      wall.position = spec.position
+      var collision = CollisionComponent(shapes: [.generateBox(size: spec.size)])
+      collision.filter = CollisionFilter(group: spec.group, mask: .all)
+      wall.components.set(collision)
       wall.components.set(PhysicsBodyComponent(mode: .static))
       return wall
     }

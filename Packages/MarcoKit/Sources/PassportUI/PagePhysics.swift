@@ -22,7 +22,7 @@ public struct PagePhysics: Hashable, Sendable {
   /// Speed in metres per second at which items slide in from the side of the page.
   public var entrySpeed: Float = 0.9
   /// Seconds between one item and the next sliding in.
-  public var entryInterval: Double = 0.09
+  public var entryInterval: Double = 0.05
 
   public init() {}
 
