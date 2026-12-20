@@ -14,9 +14,9 @@ public struct PagePhysics: Hashable, Sendable {
   /// How quickly spinning slows down on its own.
   public var angularDamping: Float = 0.1
   /// How strongly a change in tilt pushes items, as a multiple of real gravity.
-  public var tiltGain: Double = 2.5
+  public var tiltGain: Double = 2
   /// How strongly a shake throws items.
-  public var shakeGain: Double = 1.5
+  public var shakeGain: Double = 1
   /// Seconds for a new holding angle to become "level".
   public var settleTime: Double = 2.5
   /// Speed in metres per second at which items slide in from the side of the page.

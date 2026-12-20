@@ -4,7 +4,7 @@ import SwiftUI
 
 /// One passport page as a 3D physics scene: a flat surface seen from above, invisible walls at the
 /// edges, and collectibles that tumble in from the side once the page has turned, as if someone
-/// slid them onto it. Tilting the phone moves gravity.
+/// slid them onto it. Tilting the phone moves them around.
 ///
 /// Resting positions are not kept: each time the page becomes current, its items arrive afresh.
 /// Scaffold version: explore, drag-to-stand and stickers come in milestone 3.
@@ -74,10 +74,11 @@ public struct PageSceneView: View {
     var ids: [String]
   }
 
-  /// Which physics settings the bodies in the scene already have, so the scene only touches them
-  /// when the playground changes something.
+  /// Scene state that SwiftUI must not observe: the physics settings the bodies already have, and
+  /// the per-frame subscription that pushes items around as the phone tilts.
   private final class AppliedPhysics {
     var physics: PagePhysics?
+    var frameUpdates: EventSubscription?
   }
 
   /// Where an item starts and how it moves as it arrives.
@@ -117,8 +118,18 @@ public struct PageSceneView: View {
       root.addChild(Self.makeCamera(page))
       root.addChild(Self.makeLight())
       applied.physics = physics
+      Self.setGravity(on: root, physics: physics)
       sync(into: root, page: page)
       content.add(root)
+      // Tilt is applied as a force on each item every frame. Replacing the simulation's gravity
+      // from SwiftUI 60 times a second made resting items jitter and the page flicker.
+      let motion = motion
+      let applied = applied
+      applied.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { _ in
+        MainActor.assumeIsolated {
+          Self.applyTilt(motion.sceneGravity, scale: applied.physics?.gravityScale ?? 1, in: root)
+        }
+      }
     } update: { content in
       guard let root = content.entities.first(where: { $0.name == "page-root" }) else { return }
       sync(into: root, page: page)
@@ -129,10 +140,27 @@ public struct PageSceneView: View {
           PlaceholderModels.apply(physics, to: &body)
           child.components.set(body)
         }
+        Self.setGravity(on: root, physics: physics)
       }
-      var simulation = root.components[PhysicsSimulationComponent.self] ?? PhysicsSimulationComponent()
-      simulation.gravity = motion.sceneGravity * physics.gravityScale
-      root.components.set(simulation)
+    }
+  }
+
+  /// Straight-down gravity onto the page. Set only when the scene is built or the playground
+  /// changes it; tilt is added per item by ``applyTilt(_:scale:in:)``.
+  private static func setGravity(on root: Entity, physics: PagePhysics) {
+    var simulation = root.components[PhysicsSimulationComponent.self] ?? PhysicsSimulationComponent()
+    simulation.gravity = [0, -TiltGravity.g * physics.gravityScale, 0]
+    root.components.set(simulation)
+  }
+
+  /// Pushes every item sideways by the tilt part of `sceneGravity`. Does nothing when the phone
+  /// is held still, so resting items can go to sleep instead of jiggling.
+  private static func applyTilt(_ sceneGravity: SIMD3<Float>, scale: Float, in root: Entity) {
+    let sideways = SIMD3<Float>(sceneGravity.x, 0, sceneGravity.z) * scale
+    guard sideways != .zero else { return }
+    for child in root.children where child.name.hasPrefix(itemPrefix) {
+      guard let item = child as? ModelEntity, let body = item.components[PhysicsBodyComponent.self] else { continue }
+      item.addForce(sideways * body.massProperties.mass, relativeTo: nil)
     }
   }
 
@@ -172,28 +200,42 @@ public struct PageSceneView: View {
     )
   }
 
+  /// Distance from the page up to the camera.
+  static func cameraDistance(_ page: SIMD2<Float>) -> Float {
+    (page.y / 2) / tan(fieldOfView / 2 * .pi / 180)
+  }
+
+  /// Height of the invisible walls and lid: well above anything that bounces, below the camera.
+  static func wallHeight(_ page: SIMD2<Float>) -> Float {
+    min(0.4, cameraDistance(page) * 0.5)
+  }
+
   /// The invisible floor items rest on. The visible surface is a separate, textured mesh.
   private static func makeFloor(_ page: SIMD2<Float>) -> Entity {
-    let size: SIMD3<Float> = [page.x, 0.01, page.y]
+    // Thick, so nothing can be pushed through it. Its top is at y = 0.
+    let size: SIMD3<Float> = [page.x + 0.6, 0.3, page.y + 0.6]
     let floor = Entity()
     floor.name = "page-floor"
-    floor.position = [0, -0.005, 0]
+    floor.position = [0, -0.15, 0]
     floor.components.set(CollisionComponent(shapes: [.generateBox(size: size)]))
     floor.components.set(PhysicsBodyComponent(mode: .static))
     return floor
   }
 
+  /// Invisible walls at the screen edges, and a lid above where items start. Thick, so a hard
+  /// shake can't push anything through them.
   private static func makeWalls(_ pageSize: SIMD2<Float>) -> [Entity] {
-    let height: Float = 0.2
-    let thickness: Float = 0.02
+    let height = wallHeight(pageSize)
+    let thickness: Float = 0.3
     let halfX = pageSize.x / 2
     let halfZ = pageSize.y / 2
+    let longX = pageSize.x + 2 * thickness
     let specs: [(SIMD3<Float>, SIMD3<Float>)] = [
-      ([pageSize.x, height, thickness], [0, height / 2, -halfZ - thickness / 2]),
-      ([pageSize.x, height, thickness], [0, height / 2, halfZ + thickness / 2]),
+      ([longX, height, thickness], [0, height / 2, -halfZ - thickness / 2]),
+      ([longX, height, thickness], [0, height / 2, halfZ + thickness / 2]),
       ([thickness, height, pageSize.y], [-halfX - thickness / 2, height / 2, 0]),
       ([thickness, height, pageSize.y], [halfX + thickness / 2, height / 2, 0]),
-      ([pageSize.x, thickness, pageSize.y], [0, height, 0]),  // lid, so a hard shake can't throw items out
+      ([longX, thickness, pageSize.y + 2 * thickness], [0, height + thickness / 2, 0]),
     ]
     return specs.map { size, position in
       let wall = Entity()
@@ -209,8 +251,7 @@ public struct PageSceneView: View {
     let camera = PerspectiveCamera()
     camera.camera.fieldOfViewInDegrees = fieldOfView
     camera.camera.fieldOfViewOrientation = .vertical
-    let distance = (page.y / 2) / tan(fieldOfView / 2 * .pi / 180)
-    camera.position = [0, distance, 0]
+    camera.position = [0, cameraDistance(page), 0]
     camera.look(at: .zero, from: camera.position, upVector: [0, 0, -1], relativeTo: nil)
     return camera
   }

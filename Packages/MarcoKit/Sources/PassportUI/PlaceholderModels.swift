@@ -27,10 +27,11 @@ public enum PlaceholderModels {
       shape = .generateBox(size: [0.036, 0.09, 0.036])
       marker = (.generateBox(size: [0.03, 0.006, 0.008]), [0, 0.046, 0])
     case .card:
-      let size: SIMD3<Float> = [0.07, 0.003, 0.05]
+      // 5 mm thick: thinner collision shapes jitter against the floor.
+      let size: SIMD3<Float> = [0.07, 0.005, 0.05]
       mesh = .generateBox(size: size)
       shape = .generateBox(size: size)
-      marker = (.generateBox(size: [0.02, 0.001, 0.02]), [0.02, 0.002, 0.01])
+      marker = (.generateBox(size: [0.02, 0.001, 0.02]), [0.02, 0.003, 0.01])
     }
     let entity = ModelEntity(mesh: mesh, materials: [material])
     entity.name = collectible.id
@@ -49,6 +50,8 @@ public enum PlaceholderModels {
       mode: .dynamic
     )
     apply(physics, to: &body)
+    // Small, fast objects otherwise tunnel through walls during a hard shake.
+    body.isContinuousCollisionDetectionEnabled = true
     entity.components.set(body)
     return entity
   }

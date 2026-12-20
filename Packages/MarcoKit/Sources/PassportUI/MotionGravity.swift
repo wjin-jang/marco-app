@@ -9,7 +9,8 @@ import Observation
 @MainActor
 @Observable
 final class MotionGravity {
-  private(set) var sceneGravity: SIMD3<Float> = [0, -TiltGravity.g, 0]
+  /// Read every frame by the page scene, not by SwiftUI, so it doesn't redraw views 60 times a second.
+  @ObservationIgnored private(set) var sceneGravity: SIMD3<Float> = [0, -TiltGravity.g, 0]
 
   @ObservationIgnored private var tilt = TiltGravity()
   @ObservationIgnored private var lastTimestamp: TimeInterval?
