@@ -15,7 +15,7 @@ public struct TiltGravity: Sendable {
   /// How strongly a shake throws items sideways.
   public var shakeGain: Double = 1.5
   /// How strongly moving the phone up and down tosses items into the air, like jerking a tray.
-  public var tossGain: Double = 1.5
+  public var tossGain: Double = 2.5
   /// How much of each new acceleration reading reaches the items (0 to 1). Higher feels snappier.
   public var shakeResponse: Double = 0.7
   /// Tilt changes smaller than this (in g) are ignored, so hand tremor doesn't jiggle resting items.
@@ -63,11 +63,23 @@ public struct TiltGravity: Sendable {
     var push = tilt + shake * shakeGain
     let sideways = (push.x * push.x + push.y * push.y).squareRoot()
     if sideways > maxPush { push *= maxPush / sideways }
-    // Device +z points out of the screen, towards the camera: scene +y. Jerking the phone up
-    // presses items down; stopping at the top, or jerking it down, lifts them off the page.
-    let toss = min(max(shake.z * tossGain, -maxToss), maxToss)
+    // Real up and down, whichever way the phone is held: jerking it up presses items into the
+    // page; stopping at the top, or jerking it down, lifts them off it. (Measured along gravity,
+    // not through the screen: held at an angle, most up-and-down motion runs along the screen.)
+    let toss = min(
+      max(Self.lift(smoothedShake, gravity: gravity, deadzone: shakeDeadzone) * tossGain, -maxToss), maxToss)
     // Device +x is screen right (scene +x); device +y is screen top (scene -z).
     return SIMD3(Float(push.x) * Self.g, Float(toss - 1) * Self.g, Float(-push.y) * Self.g)
+  }
+
+  /// How much an acceleration throws items upwards off the page, in g: the opposite of the
+  /// phone's own upward acceleration, less a deadzone.
+  static func lift(_ acceleration: SIMD3<Double>, gravity: SIMD3<Double>, deadzone: Double) -> Double {
+    let length = (gravity * gravity).sum().squareRoot()
+    guard length > 0.1 else { return 0 }
+    let upward = -(acceleration * gravity).sum() / length
+    guard abs(upward) > deadzone else { return 0 }
+    return -(upward - deadzone * (upward > 0 ? 1 : -1))
   }
 
   /// Shrinks a vector's length by `threshold`, down to zero, keeping its direction.

@@ -57,6 +57,8 @@ public final class PageStage {
   private var drift = DriftWatch()
   private var frames = FrameWatch()
   private var lastPublish: Double = 0
+  /// The strongest motion push since the last reading (x, z sideways; y upward toss).
+  private var peakMotion = SIMD3<Float>.zero
   private var surface: Entity?
   var frameUpdates: EventSubscription?
 
@@ -158,6 +160,8 @@ public final class PageStage {
     reading.driftWindows = drift.windows
     reading.droppedFramesPerSecond = frames.droppedPerSecond
     reading.framesPerSecond = frames.framesPerSecond
+    reading.peakToss = Double(peakMotion.y / TiltGravity.g)
+    reading.peakPush = Double(simd_length(SIMD2(peakMotion.x, peakMotion.z)) / TiltGravity.g)
     reading.side = askedAt == nil && items.isEmpty ? nil : side
     return reading
   }
@@ -238,6 +242,8 @@ public final class PageStage {
   /// can sleep. (Changing the scene's gravity would not wake sleeping items.)
   private func applyTilt() {
     let push = motion.push * physics.gravityScale
+    peakMotion = SIMD3(
+      max(abs(push.x), peakMotion.x), max(push.y, peakMotion.y), max(abs(push.z), peakMotion.z))
     guard push != .zero else { return }
     for item in items where item.state.isFree {
       guard let body = item.entity.components[PhysicsBodyComponent.self] else { continue }
@@ -298,6 +304,7 @@ public final class PageStage {
   private func publish() {
     lastPublish = clock
     metrics.reading = currentReading()
+    peakMotion = .zero
   }
 
   // MARK: - Helpers

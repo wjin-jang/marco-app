@@ -53,6 +53,17 @@ struct TiltGravityTests {
     #expect(rising.y < -TiltGravity.g * 1.5, "items are pressed into the page")
   }
 
+  @Test("Up and down tosses items however the phone is held, not only when it lies flat")
+  func tossAtAnAngle() {
+    for holding in [upright, flat, SIMD3(0, -0.7, -0.7)] {
+      var tilt = TiltGravity()
+      _ = tilt.update(gravity: holding, deltaTime: 0)
+      // Stopping at the top of a lift: the phone accelerates downwards, along gravity.
+      let stopping = tilt.update(gravity: holding, userAcceleration: holding, deltaTime: 1 / 60)
+      #expect(stopping.y > -TiltGravity.g * 0.5, "\(holding)")
+    }
+  }
+
   @Test("A hard sideways jolt is capped, and so is a toss")
   func capped() {
     var tilt = TiltGravity()

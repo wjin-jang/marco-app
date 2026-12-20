@@ -30,6 +30,10 @@ public struct PageReading: Sendable, Equatable, Codable {
   public var droppedFramesPerSecond: Double = 0
   /// Frames drawn per second since the arrival began.
   public var framesPerSecond: Double = 0
+  /// The strongest upward toss since the last reading, in g. For checking the motion sensors.
+  public var peakToss: Double = 0
+  /// The strongest sideways push since the last reading, in g.
+  public var peakPush: Double = 0
   /// The side items were last asked to come in from.
   public var side: EntrySide?
 
@@ -47,6 +51,7 @@ public struct PageReading: Sendable, Equatable, Codable {
       "sliding \(sliding)  waiting \(waiting)",
       "escapes \(escapes)  seen \(seenAppearing)  wrong side \(wrongSide)",
       String(format: "%.0f fps, dropped %.1f/s", framesPerSecond, droppedFramesPerSecond),
+      String(format: "motion: push %.1f g, toss %.1f g", peakPush, peakToss),
     ]
     if let arrivalSeconds { lines.append(String(format: "arrival %.2f s", arrivalSeconds)) }
     if let restingDriftMillimetres { lines.append(String(format: "resting drift %.2f mm", restingDriftMillimetres)) }
