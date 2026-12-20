@@ -19,6 +19,18 @@ struct RootView: View {
   }
 
   var body: some View {
+    #if DEBUG
+      if SelfTestScreen.isRequested {
+        SelfTestScreen(catalogue: model.catalogue)
+      } else {
+        passport
+      }
+    #else
+      passport
+    #endif
+  }
+
+  private var passport: some View {
     PassportView(book: model.book, catalogue: model.catalogue)
       .task {
         #if DEBUG
